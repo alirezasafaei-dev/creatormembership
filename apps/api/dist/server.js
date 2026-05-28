@@ -17,7 +17,10 @@ async function main() {
     const db = (0, db_1.createDb)(config_1.config.databaseUrl);
     await (0, db_1.runMigrations)(db);
     const app = (0, fastify_1.default)({ logger: true });
-    (0, http_1.registerApiBasics)(app);
+    (0, http_1.registerApiBasics)(app, {
+        allowOrigins: config_1.config.corsAllowOrigins,
+        csrfEnabled: config_1.config.csrfEnabled,
+    });
     (0, rateLimit_1.registerBasicRateLimit)(app, {
         windowMs: 60_000,
         max: 240,

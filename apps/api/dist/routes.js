@@ -19,6 +19,9 @@ function getAuthToken(req) {
         return null;
     return m[1];
 }
+function getUserAgent(req) {
+    return String(req.headers?.['user-agent'] || '');
+}
 function normalizePayload(input) {
     if (!input || typeof input !== 'object')
         return {};
@@ -95,7 +98,10 @@ function registerPublicRoutes(app, db, opts) {
         if (!body.email || !body.password)
             throw new http_1.ApiError('AUTH_INVALID_REQUEST', 'email/password required', 400);
         const user = await (0, auth_1.signUp)(db, { email: body.email, password: body.password, name: body.name });
-        const session = await (0, auth_1.createSession)(db, user.id);
+        const session = await (0, auth_1.createSession)(db, user.id, {
+            ipAddress: String(req.ip || ''),
+            userAgent: getUserAgent(req),
+        });
         await (0, audit_1.auditEvent)(db, { actorUserId: user.id, action: 'auth.signup', entityType: 'user', entityId: user.id, payload: { email: user.email }, traceId });
         return { user, session };
     });
@@ -105,7 +111,10 @@ function registerPublicRoutes(app, db, opts) {
         if (!body.email || !body.password)
             throw new http_1.ApiError('AUTH_INVALID_REQUEST', 'email/password required', 400);
         const user = await (0, auth_1.signIn)(db, { email: body.email, password: body.password });
-        const session = await (0, auth_1.createSession)(db, user.id);
+        const session = await (0, auth_1.createSession)(db, user.id, {
+            ipAddress: String(req.ip || ''),
+            userAgent: getUserAgent(req),
+        });
         await (0, audit_1.auditEvent)(db, { actorUserId: user.id, action: 'auth.signin', entityType: 'user', entityId: user.id, payload: {}, traceId });
         return { user, session };
     });
@@ -114,7 +123,10 @@ function registerPublicRoutes(app, db, opts) {
         const token = getAuthToken(req);
         if (!token)
             throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Missing token', 401);
-        const rotated = await (0, auth_1.rotateSession)(db, token);
+        const rotated = await (0, auth_1.rotateSession)(db, token, {
+            ipAddress: String(req.ip || ''),
+            userAgent: getUserAgent(req),
+        });
         const user = await (0, auth_1.getUserById)(db, rotated.userId);
         if (!user)
             throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Invalid token', 401);
@@ -153,6 +165,47 @@ function registerPublicRoutes(app, db, opts) {
         if (!user)
             throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Invalid token', 401);
         return { user };
+    });
+    app.get('/api/v1/auth/sessions', async (req) => {
+        const token = getAuthToken(req);
+        if (!token)
+            throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Missing token', 401);
+        const user = await (0, auth_1.getUserBySession)(db, token);
+        if (!user)
+            throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Invalid token', 401);
+        const items = await (0, auth_1.listUserSessions)(db, user.id, token);
+        return {
+            items: items.map((item) => ({
+                id: item.id,
+                createdAt: item.created_at,
+                lastSeenAt: item.last_seen_at,
+                expiresAt: item.expires_at,
+                userAgent: item.user_agent,
+                ipAddress: item.ip_address,
+                current: Boolean(item.is_current),
+            })),
+        };
+    });
+    app.delete('/api/v1/auth/sessions/:sessionId', async (req) => {
+        const traceId = String(req.traceId || '');
+        const token = getAuthToken(req);
+        if (!token)
+            throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Missing token', 401);
+        const user = await (0, auth_1.getUserBySession)(db, token);
+        if (!user)
+            throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Invalid token', 401);
+        const sessionId = String(req.params?.sessionId || '');
+        if (!sessionId)
+            throw new http_1.ApiError('AUTH_INVALID_REQUEST', 'sessionId required', 400);
+        const removed = await (0, auth_1.revokeSessionByIdForUser)(db, user.id, sessionId);
+        await (0, audit_1.auditEvent)(db, {
+            actorUserId: user.id,
+            action: 'auth.session_revoke',
+            entityType: 'session',
+            payload: { sessionId, removed },
+            traceId,
+        });
+        return { ok: true, removed };
     });
     app.get('/api/v1/creators', async (req) => {
         const q = String(req.query?.q || '').trim().toLowerCase();

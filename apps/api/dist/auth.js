@@ -7,6 +7,8 @@ exports.getUserBySession = getUserBySession;
 exports.getUserById = getUserById;
 exports.revokeSession = revokeSession;
 exports.revokeAllSessions = revokeAllSessions;
+exports.revokeSessionByIdForUser = revokeSessionByIdForUser;
+exports.listUserSessions = listUserSessions;
 exports.rotateSession = rotateSession;
 const http_1 = require("./http");
 const security_1 = require("./security");
@@ -38,10 +40,13 @@ async function signIn(db, input) {
     }
     return { id: row.id, email: row.email, role: row.role, name: row.name };
 }
-async function createSession(db, userId) {
+async function createSession(db, userId, meta) {
     const token = (0, security_1.randomToken)(32);
     const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 14); // 14d
-    await db.pool.query(`INSERT INTO sessions (user_id, token, expires_at) VALUES ($1, $2, $3)`, [userId, token, expiresAt]);
+    const userAgent = String(meta?.userAgent || '').slice(0, 512);
+    const ipAddress = String(meta?.ipAddress || '').slice(0, 128);
+    await db.pool.query(`INSERT INTO sessions (user_id, token, expires_at, user_agent, ip_address, last_seen_at)
+     VALUES ($1, $2, $3, $4, $5, now())`, [userId, token, expiresAt, userAgent, ipAddress]);
     // Keep a bounded number of active sessions per user.
     await db.pool.query(`DELETE FROM sessions
       WHERE user_id=$1
@@ -54,10 +59,16 @@ async function createSession(db, userId) {
     return { token, expiresAt: expiresAt.toISOString() };
 }
 async function getUserBySession(db, token) {
-    const r = await db.pool.query(`SELECT u.id, u.email, u.role, u.name
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-      WHERE s.token = $1 AND s.expires_at > now()`, [token]);
+    const r = await db.pool.query(`WITH active AS (
+       UPDATE sessions s
+          SET last_seen_at = now()
+        WHERE s.token = $1
+          AND s.expires_at > now()
+      RETURNING s.user_id
+     )
+     SELECT u.id, u.email, u.role, u.name
+       FROM active
+       JOIN users u ON u.id = active.user_id`, [token]);
     if (r.rowCount !== 1)
         return null;
     return r.rows[0];
@@ -76,11 +87,23 @@ async function revokeAllSessions(db, userId) {
     const r = await db.pool.query(`DELETE FROM sessions WHERE user_id=$1 RETURNING id`, [userId]);
     return Number(r.rowCount || 0);
 }
-async function rotateSession(db, token) {
+async function revokeSessionByIdForUser(db, userId, sessionId) {
+    const r = await db.pool.query(`DELETE FROM sessions WHERE user_id=$1 AND id=$2 RETURNING id`, [userId, sessionId]);
+    return r.rowCount === 1;
+}
+async function listUserSessions(db, userId, currentToken) {
+    const r = await db.pool.query(`SELECT id, created_at, last_seen_at, expires_at, user_agent, ip_address,
+            (token = $2) AS is_current
+       FROM sessions
+      WHERE user_id=$1
+      ORDER BY created_at DESC`, [userId, currentToken]);
+    return r.rows;
+}
+async function rotateSession(db, token, meta) {
     const removed = await db.pool.query(`DELETE FROM sessions WHERE token=$1 AND expires_at > now() RETURNING user_id`, [token]);
     if (removed.rowCount !== 1)
         throw new http_1.ApiError('AUTH_INVALID_TOKEN', 'Invalid token', 401);
     const userId = String(removed.rows[0].user_id);
-    const session = await createSession(db, userId);
+    const session = await createSession(db, userId, meta);
     return { userId, session };
 }
