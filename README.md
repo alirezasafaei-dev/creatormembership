@@ -1,113 +1,228 @@
-# CreatorMembership
+<div align="center">
+  <br/>
+  <h1>CreatorMembership</h1>
+  <p>
+    <strong>Local-first creator membership platform for gated digital products.</strong>
+  </p>
+  <p>
+    Signup → onboard → plan → checkout → subscribe → access gated content.
+  </p>
+  <br/>
+  <p>
+    <a href="#features">Features</a>&nbsp;·&nbsp;
+    <a href="#architecture">Architecture</a>&nbsp;·&nbsp;
+    <a href="#tech-stack">Tech Stack</a>&nbsp;·&nbsp;
+    <a href="#phased-deployment">Deployment</a>&nbsp;·&nbsp;
+    <a href="#quick-start">Quick Start</a>&nbsp;·&nbsp;
+    <a href="#testing">Testing</a>&nbsp;·&nbsp;
+    <a href="#contributing">Contributing</a>
+  </p>
+  <p>
+    <a href="https://github.com/alirezasafaei-dev/creatormembership">
+      <img src="https://img.shields.io/github/license/alirezasafaei-dev/creatormembership?style=flat&color=blue" alt="License"/>
+    </a>
+    <a href="https://github.com/alirezasafaei-dev/creatormembership">
+      <img src="https://img.shields.io/badge/status-active-2ea44f?style=flat" alt="Status"/>
+    </a>
+    <a href="https://github.com/alirezasafaei-dev/creatormembership">
+      <img src="https://img.shields.io/github/repo-size/alirezasafaei-dev/creatormembership?style=flat" alt="Repo size"/>
+    </a>
+    <a href="https://github.com/alirezasafaei-dev/creatormembership">
+      <img src="https://img.shields.io/badge/pnpm-9.12-F69220?style=flat&logo=pnpm" alt="pnpm"/>
+    </a>
+    <a href="https://nextjs.org/">
+      <img src="https://img.shields.io/badge/Next.js-16-000?style=flat&logo=next.js" alt="Next.js"/>
+    </a>
+    <a href="https://fastify.dev/">
+      <img src="https://img.shields.io/badge/Fastify-5-000?style=flat&logo=fastify" alt="Fastify"/>
+    </a>
+    <a href="https://www.typescriptlang.org/">
+      <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat&logo=typescript" alt="TypeScript"/>
+    </a>
+    <a href="https://www.postgresql.org/">
+      <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL"/>
+    </a>
+    <a href="https://idpay.ir/">
+      <img src="https://img.shields.io/badge/Payment-IDPay-1a73e8?style=flat" alt="IDPay"/>
+    </a>
+  </p>
+  <br/>
+</div>
 
-<p align="center">
-  <img src="./assets/repo-preview.svg" alt="CreatorMembership preview" width="100%" />
-</p>
+A production-minded monorepo for creators who need a practical way to sell access, manage members, and deliver protected content — without fragile external dependencies. Built from the ground up with **release governance**, **rollback validation**, and **local-first resilience** as first-class concerns.
 
-Local-first creator membership platform for gated digital products, access control, and production-minded delivery.
+---
 
-## What This Project Is
+## Features
 
-`creatormembership` is a monorepo for creators who need a practical way to sell access, manage members, and deliver protected content without relying too heavily on fragile external systems.
+<strong>Membership Lifecycle</strong>
+- User signup & authentication (JWT access + refresh tokens)
+- Creator onboarding & profile management
+- Plan / pricing tier configuration
+- Checkout flow with IDPay payment gateway integration
+- Subscription state management (active, expired, cancelled)
+- Gated content delivery with access control enforcement
 
-It is built around a simple product direction:
+<strong>Platform & Operations</strong>
+- Role-based access control (RBAC) with granular permission matrix
+- Admin dashboard for member & subscription management
+- Content protection layer (MinIO-backed storage, access-gated delivery)
+- Structured audit logging for payment & access events
+- Background job queue for async operations
+- Rate limiting, CSRF protection, and security headers
 
-- creators need ownership
-- buyers need a smooth access flow
-- operators need release confidence
-- the system needs to stay usable under local constraints
+<strong>Release Engineering</strong>
+- Phased production deployment (Phases A–G) with go/no-go gates
+- Rollback validation drill with evidence collection
+- Health reporting & runtime observability
+- Automated smoke test suite (auth, payments, RBAC, content download)
+- Local-first development stack with proxy & database helpers
 
-## Product Intent
+---
 
-This repository is not just a UI demo.
+## Architecture
 
-It is designed to support a real end-to-end membership flow:
+```
+creatormembership/
+├── apps/
+│   ├── web/              # Next.js 16 (App Router) — public & admin UI
+│   └── api/              # Fastify 5 — REST API, auth, payments, workers
+├── tools/                # Quality gates, security scanning, phase runner
+│   ├── quality-*.js      # Lint, typecheck, unit, integration, e2e
+│   ├── security/         # Local-first scan, dependency vulnerability
+│   ├── docs-validator/   # Documentation integrity checks
+│   └── phase-runner/     # Phased release orchestration
+├── scripts/
+│   ├── automation/       # Stack lifecycle, smoke tests, backup, autopilot
+│   └── release/          # Rollback validation, RC gates, deploy prep
+├── docs/                 # Architecture decisions, runbooks, PRD, governance
+└── ops/                  # Operational configurations
+```
 
-- signup
-- creator onboarding
-- plan setup
-- checkout and callback handling
-- active subscription state
-- gated content access
+### Data Flow
 
-## Why It Matters
+```
+Browser ──► Next.js (Web) ──► Fastify (API) ──► PostgreSQL
+                                   │
+                              [IDPay Gateway]
+                                   │
+                              [MinIO Storage]
+                                   │
+                              [Background Worker]
+```
 
-Many creator tools are dependency-heavy, expensive, or not resilient enough for constrained environments.
+The web app serves the customer-facing UI and admin panel. The API handles authentication, payment orchestration, content protection, and background jobs. All persistent state lives in PostgreSQL.
 
-This project focuses on:
+---
 
-- local-first delivery
-- controlled infrastructure
-- governance-aware release flow
-- practical monetization for creators
+## Tech Stack
 
-## Portfolio Value
+| Layer         | Technology                                                |
+|---------------|-----------------------------------------------------------|
+| **Frontend**  | Next.js 16, React 19, TypeScript 5.9, Tailwind CSS 4     |
+| **Backend**   | Fastify 5, TypeScript 5.9, pg (node-postgres)             |
+| **Database**  | PostgreSQL (via `pg` driver, raw SQL)                     |
+| **Auth**      | JWT (access + refresh token rotation), bcrypt             |
+| **Payments**  | IDPay gateway integration (with mock mode for dev)        |
+| **Storage**   | MinIO (S3-compatible object storage for gated content)    |
+| **Jobs**      | In-process background worker with queue                    |
+| **Tooling**   | pnpm 9.12 workspaces, TypeScript strict, quality gates    |
+| **CI/Release**| Phased deployment scripts, smoke tests, rollback drills   |
 
-This repository demonstrates:
+### Key Dependencies
 
-- product and platform thinking
-- monorepo delivery across API and web
-- operational scripting and release readiness
-- access control, payment flow, and membership lifecycle design
+```json
+{
+  "apps/web":  { "next": "^16.1.6", "react": "^19.2.4" },
+  "apps/api":  { "fastify": "^5.7.4", "pg": "^8.19.0" }
+}
+```
 
-## Current Status
+---
 
-Verified locally as documented in project status:
+## Phased Deployment
 
-- core flow has been validated through smoke coverage
-- quality gates are green in the documented workflow
-- phased backlog is maintained and automation-backed
+This project follows a structured **7-phase release model** (A–G) with automated governance. Each phase has explicit go/no-go criteria, evidence collection, and rollback validation.
 
-Relevant references:
+| Phase | Focus                                  | Script                       |
+|-------|----------------------------------------|------------------------------|
+| **A** | Database provisioning & schema deploy  | `production:phase-a`         |
+| **B** | Auth endpoints & token issuance        | `production:phase-b`         |
+| **C** | Creator onboarding & plan CRUD         | `production:phase-c`         |
+| **D** | Payment gateway & checkout flow        | `production:phase-d`         |
+| **E** | Subscription management & webhooks     | `production:phase-e`         |
+| **F** | Gated content delivery & RBAC          | `production:phase-f`         |
+| **G** | Admin dashboard, monitoring, go-live   | `production:phase-g`         |
 
-- `docs/PROJECT_STATUS.md`
-- `docs/ROADMAP_PHASED.md`
+Each phase includes:
+- Smoke test suite execution
+- Rollback drill validation (`release:rollback:validate`)
+- Evidence recording (`evidence:record`)
+- Go/no-go report generation (`release:go-no-go:evidence`)
 
-## Stack
+```bash
+pnpm production:phase-a   # Start with Phase A
+pnpm release:rc:gates     # Run release candidate gates (any phase)
+pnpm release:rollback:validate  # Validate rollback readiness
+```
 
-- pnpm workspace monorepo
-- `apps/web`: Next.js, React, TypeScript
-- `apps/api`: Fastify, TypeScript
-- PostgreSQL-backed application flows
-- release, smoke, and governance scripts at repo root
+---
 
 ## Quick Start
 
 ### Prerequisites
 
-- Node.js 20+
-- `pnpm`
-- PostgreSQL
+- **Node.js** ≥ 20
+- **pnpm** ≥ 9 (`npm i -g pnpm`)
+- **PostgreSQL** ≥ 14
 
 ### Install
 
 ```bash
+git clone https://github.com/alirezasafaei-dev/creatormembership.git
+cd creatormembership
 pnpm install
 ```
 
-### Run API
+### Configure
 
-Set `DATABASE_URL`, then:
+Copy the environment templates and fill in your values:
 
 ```bash
-pnpm api:dev
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
 ```
 
-### Run Web
+Key environment variables:
+
+| Variable                        | Description                         |
+|---------------------------------|-------------------------------------|
+| `DATABASE_URL`                  | PostgreSQL connection string        |
+| `PUBLIC_BASE_URL`               | Public-facing API base URL          |
+| `JWT_ACCESS_SECRET`             | Secret for access token signing     |
+| `JWT_REFRESH_SECRET`            | Secret for refresh token signing    |
+| `SESSION_SECRET`                | Session encryption key              |
+| `PAYMENT_GATEWAY`               | `mock` or `idpay`                   |
+| `PAYMENT_GATEWAY_WEBHOOK_SECRET`| Webhook signature secret            |
+| `CONTENT_STORAGE_ROOT`          | Path for MinIO / local content      |
+
+### Run Locally
 
 ```bash
-pnpm dev
-```
-
-### Local-first stack helpers
-
-```bash
+# Start the local PostgreSQL + MinIO stack
 pnpm local:stack:start
-pnpm local:stack:status
-pnpm local:stack:stop
+
+# Run the API (Fastify on :4000)
+pnpm api:dev
+
+# Run the web app (Next.js on :3000) in another terminal
+pnpm dev
+
+# Full local automation (stack + api + web + proxy)
+pnpm run:local:full
 ```
 
-Optional local proxy helpers:
+Local proxy helpers are also available:
 
 ```bash
 pnpm local:proxy:start
@@ -115,63 +230,104 @@ pnpm local:proxy:status
 pnpm local:proxy:stop
 ```
 
-Full local automation:
+### Seed Demo Data
 
 ```bash
-pnpm run:local:full
+pnpm seed:local-demo
 ```
 
-## Quality and Verification
+---
 
-Core quality path:
+## Testing
+
+### Quality Gates
 
 ```bash
-pnpm docs:validate
-pnpm lint
-pnpm typecheck
-pnpm local-first:scan
-pnpm test
-pnpm build
+pnpm lint          # ESLint & code style
+pnpm typecheck     # TypeScript strict checking
+pnpm test          # Unit tests
+pnpm build         # Build both apps
 ```
 
-Broader verification:
+### Broader Verification
 
 ```bash
-pnpm test:integration
-pnpm test:e2e
-pnpm smoke:mock-payment
-pnpm runtime:health:report
+pnpm test:integration   # Integration tests
+pnpm test:e2e           # End-to-end tests
+pnpm local-first:scan   # Validate local-first constraints
+pnpm docs:validate      # Documentation integrity
 ```
 
-## Environment Highlights
+### Smoke Tests
 
-See `.env.example` and `apps/api/.env.example`.
+```bash
+pnpm smoke:all                          # Full smoke suite
+pnpm smoke:auth-session                 # Auth & session flow
+pnpm smoke:mock-payment                 # Payment simulation
+pnpm smoke:idpay-callback               # IDPay callback handling
+pnpm smoke:rbac-admin                   # RBAC enforcement
+pnpm smoke:content-download             # Gated content access
+```
 
-Important variables include:
+### Operational Visibility
 
-- `DATABASE_URL`
-- `PUBLIC_BASE_URL`
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `SESSION_SECRET`
-- `PAYMENT_GATEWAY`
-- `PAYMENT_GATEWAY_BASE_URL`
-- `PAYMENT_GATEWAY_WEBHOOK_SECRET`
-- `CONTENT_STORAGE_ROOT`
+```bash
+pnpm runtime:health:report   # Health check & report
+pnpm status:local-report     # Local environment status
+pnpm evidence:record         # Record release evidence
+```
 
-## Operations and Release Flow
+---
 
-- phased production scripts: `production:phase-a` through `production:phase-g`
-- release evidence and go/no-go scripts are available at repo root
-- rollback validation is part of the release discipline
-- runtime health reporting is included for operational visibility
+## API Overview
 
-## Who This Is For
+The Fastify API exposes RESTful endpoints under these domains:
 
-- creators selling premium access or digital products
-- teams who need a self-controlled membership workflow
-- operators who care about release confidence and local resilience
+| Domain          | Description                          |
+|-----------------|--------------------------------------|
+| `POST /auth/*`  | Signup, login, token refresh, logout |
+| `GET /plans`    | List available subscription plans    |
+| `POST /checkout`| Initiate payment checkout            |
+| `POST /webhook` | Payment gateway callback handling    |
+| `GET /content/*`| Gated content delivery (auth-required)|
+| `GET /admin/*`  | Admin dashboard & user management    |
 
-## Positioning
+See [`docs/ARCHITECTURE/03_API_Standards.md`](docs/ARCHITECTURE/03_API_Standards.md) for full endpoint documentation and error code reference.
 
-If you need a production-minded membership platform with local-first priorities, this project shows how I approach product architecture, gated access, release workflows, and operational control in one system.
+---
+
+## Project Status
+
+- Core membership flow validated through smoke coverage
+- Quality gates green across the documented pipeline
+- Phased backlog maintained and automation-backed
+- Release governance with evidence collection in place
+
+Detailed status: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)  
+Phased roadmap: [`docs/ROADMAP_PHASED.md`](docs/ROADMAP_PHASED.md)  
+Architecture decisions: [`docs/ARCHITECTURE_DECISIONS/`](docs/ARCHITECTURE_DECISIONS/)
+
+---
+
+## Contributing
+
+Contributions are welcome. Please follow the engineering standards documented in the repo.
+
+1. **Read the playbook** — [`docs/Engineering_Playbook.md`](docs/Engineering_Playbook.md)
+2. **Review governance** — [`docs/GOVERNANCE.md`](docs/GOVERNANCE.md)
+3. **Open an issue** for feature requests or bug reports
+4. **Submit a PR** with passing quality gates (`pnpm lint && pnpm typecheck && pnpm test`)
+
+All code must pass:
+- TypeScript strict mode (no `any`)
+- Quality gate scripts
+- Security scan (`pnpm security:scan`)
+- Local-first scan (`pnpm local-first:scan`)
+
+See [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) for detailed guidelines.
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 [Alireza Safaei](https://github.com/alirezasafaei-dev)

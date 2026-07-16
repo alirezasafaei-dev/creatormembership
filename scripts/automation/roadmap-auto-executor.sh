@@ -79,7 +79,7 @@ bootstrap_admin_summary_check() {
   local run_id email password token
   run_id="$(date +%s)-$RANDOM"
   email="admin-auto-${run_id}@example.com"
-  password="pass1234"
+  password="${AUTO_ADMIN_PASSWORD:?Missing AUTO_ADMIN_PASSWORD}"
 
   local signup
   signup="$(curl -fsS -X POST "$base/api/v1/auth/signup" -H 'content-type: application/json' -d "{\"email\":\"$email\",\"password\":\"$password\",\"name\":\"Auto Admin\"}")"
